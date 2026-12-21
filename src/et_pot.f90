@@ -54,6 +54,7 @@
       integer :: idp = 0           !              |
       integer :: iob = 0           !              |
       real :: tk = 0.              !deg K         |average air temperature on current day for HRU
+      real :: qa = 0.37            !none          |CO2 rate of reference-canopy LAI in PET (gs_LAI_method 3, 4, 7, 8)
       real :: pb = 0.              !kPa           |mean atmospheric pressure
       real :: gma = 0.             !kPa/deg C     |psychrometric constant
       real :: xl = 0.              !MJ/kg         |latent heat of vaporization
@@ -188,21 +189,29 @@
            !! stomatal conductance CO2 response for reference crop
            select case (bsn_cc%gs_LAI_method)
              case (0, 2)
-               !! SWAT-default / SWAT-LAI-part: linear gs, no LAI term in reference PET
+               !! m0 SWAT-default / m2 SWAT-LAI-part: linear gs, no LAI term in reference PET
                !! (case 2's LAI-CO2 response applies only to target-crop laimax, see pl_leaf_gro.f90)
                rc = 49. / (1.4 - 0.4 * co2_current() / bsn_prm%co2_ref)
-             case (1)
+             case (1, 5)
+               !! m1 SWAT-gs / m5 SWAT-gs-LAI-part: nonlinear MH gs, no LAI term in reference PET
                rc = 49. * (1.0 + bsn_prm%gs_b * &
                     (co2_current() / bsn_prm%co2_ref - 1.0))
-             case (3)
-               !! SWAT-LAI: linear gs + LAI-CO2 in reference PET (was case 2)
+             case (3, 7)
+               !! m3 SWAT-LAI: linear gs + LAI-CO2 in reference PET (qa = 0.37; case 7: qa = 0.15)
+               qa = 0.37
+               if (bsn_cc%gs_LAI_method == 7) qa = 0.15
                rc = 49. / (1.4 - 0.4 * co2_current() / bsn_prm%co2_ref) / &
-                    ((1.0 - 0.37) + 0.37 * co2_current() / bsn_prm%co2_ref)
-             case (4)
-               !! SWAT-gs-LAI: nonlinear MH gs + LAI-CO2 in reference PET (was case 3)
+                    ((1.0 - qa) + qa * co2_current() / bsn_prm%co2_ref)
+             case (4, 8)
+               !! m4 SWAT-gs-LAI: nonlinear MH gs + LAI-CO2 in reference PET (qa = 0.37; case 8: qa = 0.15)
+               qa = 0.37
+               if (bsn_cc%gs_LAI_method == 8) qa = 0.15
                rc = 49. * (1.0 + bsn_prm%gs_b * &
                     (co2_current() / bsn_prm%co2_ref - 1.0)) / &
-                    ((1.0 - 0.37) + 0.37 * co2_current() / bsn_prm%co2_ref)
+                    ((1.0 - qa) + qa * co2_current() / bsn_prm%co2_ref)
+             case (6)
+               !! m6 SWAT-gs-crop: no CO2 effect on reference PET (stomatal factor acts on the crop only)
+               rc = 49.
            end select
            pet_day = (dlt * rn_pet + gma * rho * vpd / rv) / (xl * (dlt + gma * (1. + rc / rv)))
            pet_day = Max(0., pet_day)
@@ -273,12 +282,12 @@
             rc = 1. / (gsi_adj + 0.01)           !single leaf resistance
             !! stomatal conductance CO2 response for plant canopy
             select case (bsn_cc%gs_LAI_method)
-              case (0, 2, 3)
+              case (0, 2, 3, 7)
                 !! SWAT-default / SWAT-LAI-part / SWAT-LAI: linear gs (Easterling 1992)
                 rc = rc / (0.5 * (pcom(j)%lai_sum + 0.01) * &
                      (1.4 - 0.4 * co2_current() / bsn_prm%co2_ref))
-              case (1, 4)
-                !! SWAT-gs / SWAT-gs-LAI: nonlinear MH gs (Li et al. 2019)
+              case (1, 4, 5, 6, 8)
+                !! SWAT-gs / SWAT-gs-LAI / m5 / m6: nonlinear MH gs (Li et al. 2019)
                 rc = rc / (0.5 * (pcom(j)%lai_sum + 0.01) / &
                      (1.0 + bsn_prm%gs_b * (co2_current() / bsn_prm%co2_ref - 1.0)))
             end select

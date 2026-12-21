@@ -1,8 +1,8 @@
 # SWAT+ with dynamic CO2 input and CO2 response structures
 
 Official SWAT+ revision 61.0.2.61 with dynamic CO2 input (`co2.cli`),
-a configurable reference CO2 and five structures for the stomatal and leaf area responses to elevated CO2
-(`gs_LAI_method` 0 to 4). Full documentation, input formats, example CO2 files, executables and
+a configurable reference CO2 and seven structures for the stomatal and leaf area responses to elevated CO2
+(`gs_LAI_method` 0 to 6, plus 7 and 8 as sensitivity variants). Full documentation, input formats, example CO2 files, executables and
 verification: **[co2/README_CO2.md](co2/README_CO2.md)**.
 
 Developed by Rouhollah Davarpanah (Warsaw University of Life Sciences, SGGW). The stock SWAT+ description

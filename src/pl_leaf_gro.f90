@@ -121,8 +121,8 @@
                 case (0, 1)
                   !! SWAT-default / SWAT-gs: no LAI-CO2 response
                   laimax = pcom(j)%plcur(ipl)%lai_pot
-                case (2, 3, 4)
-                  !! SWAT-LAI-part / SWAT-LAI / SWAT-gs-LAI: LAI-CO2 response (Wen et al. 2024)
+                case (2, 3, 4, 5, 6, 7, 8)
+                  !! SWAT-LAI-part / SWAT-LAI / SWAT-gs-LAI / m5 / m6: LAI-CO2 response (Wen et al. 2024)
                   laimax = pcom(j)%plcur(ipl)%lai_pot * &
                            ((1.0 - pldb(idp)%q_lai) + &
                            pldb(idp)%q_lai * co2_current() / bsn_prm%co2_ref)

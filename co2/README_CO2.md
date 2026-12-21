@@ -14,6 +14,12 @@ Contact: Rouhollah Davarpanah, Warsaw University of Life Sciences (SGGW), rouhol
 
 ---
 
+## Version history
+
+* **v1.1** (December 2026): methods 5 (SWAT+_gs_LAI_part) and 6 (SWAT+_gs_crop), sensitivity variants 7 and 8
+  (qa = 0.15), changes in `et_pot.f90` and `pl_leaf_gro.f90` only. Methods 0 to 4 are unchanged.
+* **v1.0**: dynamic CO2 input, `co2_ref`, methods 0 to 4, `q_lai`.
+
 ## 1. What the code adds
 
 1. **Dynamic CO2 input.** A new optional input file `co2.cli` holds a daily, monthly or annual CO2
@@ -22,26 +28,35 @@ Contact: Rouhollah Davarpanah, Warsaw University of Life Sciences (SGGW), rouhol
    SWAT+ behaviour is kept.
 2. **Reference CO2 as a parameter.** `co2_ref` (Cref) replaces the value 330 ppm that is fixed in the
    stock code. With `co2_ref = 330` the stock equations are recovered.
-3. **Five CO2 response structures**, selected with `gs_LAI_method` in `codes.bsn`.
+3. **Seven CO2 response structures** and two sensitivity variants, selected with `gs_LAI_method` in `codes.bsn`.
 4. **Crop-specific LAI response.** A new plant parameter `q_lai` in `plants.plt` sets how much the
    maximum LAI rises with CO2.
 
-## 2. The five structures
+## 2. The structures
 
 With r = C / Cref, where C is the CO2 of the day and Cref = `co2_ref`:
 
-| `gs_LAI_method` | Name in the paper | Stomatal factor f(r) (crop canopy and PET) | LAI ceiling of annual crops | LAI term in PET |
-|---|---|---|---|---|
-| 0 | SWAT+_default | linear, f = 1.4 − 0.4 r (Easterling et al., 1992) | no | no |
-| 1 | SWAT+_gs | nonlinear, f = 1 / (1 + b (r − 1)), b = `gs_b` = 0.663 (Li et al., 2019) | no | no |
-| 2 | SWAT+_LAI_part | linear | LAImax = LAIpot [(1 − q) + q r] | no |
-| 3 | SWAT+_LAI | linear | yes | yes, rc divided by [(1 − 0.37) + 0.37 r] (Wen et al., 2024) |
-| 4 | SWAT+_gs_LAI | nonlinear | yes | yes |
+| `gs_LAI_method` | Name in the paper | Stomatal factor f(r) in PET | Stomatal factor f(r) on the crop canopy | LAI ceiling of annual crops | LAI term in PET |
+|---|---|---|---|---|---|
+| 0 | SWAT+_default | linear, f = 1.4 − 0.4 r (Easterling et al., 1992) | linear | no | no |
+| 1 | SWAT+_gs | nonlinear (MH), f = 1 / (1 + b (r − 1)), b = `gs_b` = 0.663 (Li et al., 2019) | MH | no | no |
+| 2 | SWAT+_LAI_part | linear | linear | LAImax = LAIpot [(1 − q) + q r] | no |
+| 3 | SWAT+_LAI | linear | linear | yes | yes, rc divided by [(1 − qa) + qa r], qa = 0.37 (Wen et al., 2024) |
+| 4 | SWAT+_gs_LAI | MH | MH | yes | yes, qa = 0.37 |
+| 5 | SWAT+_gs_LAI_part | MH | MH | yes | no |
+| 6 | SWAT+_gs_crop | none (rc = 49 s/m at every CO2) | MH | yes | no |
+| 7 | sensitivity variant of 3 | linear | linear | yes | yes, qa = 0.15 |
+| 8 | sensitivity variant of 4 | MH | MH | yes | yes, qa = 0.15 |
+
+Method 5 has the same terms as the released SWAT-CO2 code of Wen et al. (2025). Method 6 is a diagnostic
+structure that removes the stomatal factor from PET, so that the effect of the factor on the crop canopy alone
+can be seen. Methods 7 and 8 test the sensitivity to qa. At Cref all methods give identical results.
 
 Canopy resistance of the crop: rc = rl / (0.5 LAI f(r)).
-Resistance of the PET canopy (alfalfa-like crop, stock value 49 s/m): rc = 49 / f(r), divided by the LAI
-term in methods 3 and 4. q in the LAI ceiling is the crop's `q_lai`; the LAI term in PET uses the generic
-value 0.37 (Pritchard et al., 1999; Wu et al., 2012) for the alfalfa-like PET canopy.
+Resistance of the PET canopy (alfalfa-like crop, stock value 49 s/m): rc = 49 / f(r) (49 in method 6),
+divided by the LAI term in methods 3, 4, 7 and 8. q in the LAI ceiling is the crop's `q_lai`; the LAI term
+in PET uses qa = 0.37 (Pritchard et al., 1999; Wu et al., 2012) for the alfalfa-like PET canopy, or 0.15 in
+methods 7 and 8.
 
 Radiation use efficiency keeps the stock SWAT+ curve (fitted through `bm_e` at 330 ppm and `bm_e_hi` at
 `co2_hi`, 660 ppm, both plant parameters) but now uses the CO2 of the day. As in stock SWAT+, this RUE term is active only
@@ -59,8 +74,8 @@ Seven files modified and two new files, all in `src/`. The full patch is `co2/sw
 | `climate_module.f90` | daily CO2 arrays, leap-year helpers, function `co2_current()` |
 | `basin_module.f90` | `gs_LAI_method` in basin codes, `co2_ref` and `gs_b` in basin parameters |
 | `proc_bsn.f90` | calls `co2_dyn_read` in place of `co2_read` |
-| `et_pot.f90` | stomatal factor and LAI term for the five structures (PET and crop canopy) |
-| `pl_leaf_gro.f90` | CO2-dependent LAI ceiling for methods 2 to 4 |
+| `et_pot.f90` | stomatal factor and LAI term for all methods (PET and crop canopy) |
+| `pl_leaf_gro.f90` | CO2-dependent LAI ceiling for methods 2 to 8 |
 | `pl_biomass_gro.f90` | RUE uses `co2_current()` |
 | `plant_data_module.f90` | new plant parameter `q_lai` |
 
@@ -71,7 +86,7 @@ Seven files modified and two new files, all in `src/`. The full patch is `co2/sw
 The three changes below are **required**. SWAT+ reads these files by position, so a stock file without
 the new columns is read wrongly. `co2/tools/add_co2_columns.py` adds the columns to a stock TxtInOut.
 
-**codes.bsn** – new last column `gs_LAI_method` (0 to 4).
+**codes.bsn** – new last column `gs_LAI_method` (0 to 8, see section 2).
 
 **parameters.bsn** – two new columns directly after `co2`: `co2_ref` (ppm) and `gs_b` (0.663).
 
@@ -122,6 +137,7 @@ TxtInOut folder and rename it to `co2.cli`.
 | `co2_annual_2003-2022.cli` | NOAA GML Mauna Loa annual means | annual input |
 | `co2_fixed_396.32.cli` | constant 396.32 ppm, the 2003 to 2022 mean | fixed input (stands for the single constant of stock SWAT+) |
 | `co2_constant_550.cli` | constant 550 ppm | FACE-type runs (also run at 375, 750, 937.5 and 1125 ppm) |
+| `co2_window_550.cli` | 550 ppm from 1 March to 31 October, 375 ppm otherwise, daily 2003 to 2022 | enrichment-window test |
 
 Data source: Lan, X., Keeling, R.F. Trends in atmospheric carbon dioxide at Mauna Loa. NOAA Global
 Monitoring Laboratory and Scripps Institution of Oceanography, https://gml.noaa.gov/ccgg/trends/
@@ -149,8 +165,11 @@ The two files differ only in this column.
 
 | File | Build | Used for | MD5 |
 |---|---|---|---|
-| `co2/executables/swatplus_diag.exe` | Intel ifx 2025.3.3, CMake Debug defaults plus /fpp /free /fpe0 /traceback /warn:all | all 147 runs of the study | `aafeb5dd27ffe002480f6f125f7d9b64` |
-| `co2/executables/swatplus_rel.exe` | Intel ifx 2025.3.3, Release, /O2 /fp:precise /fpe0, static runtime | recommended for new runs (1.4 times faster) | `34e168cff927c35437c3595484c059f0` |
+| `co2/executables/swatplus_diag.exe` | Intel ifx 2025.3.3, CMake Debug defaults plus /fpp /free /fpe0 /traceback /warn:all | the 73 runs added in v1.1 (methods 5 to 8, enrichment-window test) | `8dc8c082acd6130d93d6f2f45b41db66` |
+
+v1.1 ships only the debug executable. A faster release build can be made with `co2/build_windows` and may be added to a later release. The 147 runs of v1.0 used the earlier debug build (MD5 `aafeb5dd27ffe002480f6f125f7d9b64`). The v1.1 build
+reproduced them exactly: two runs of methods 3 and 4 at 550 ppm repeated with it gave identical
+catchment output, and at 375 ppm methods 5 and 6 gave the same crop seasons as method 4.
 
 Both are Windows x64 builds of this source. The debug build needs the Intel oneAPI and Visual Studio
 debug runtime libraries, which are present only where these tools are installed. The release build has
@@ -179,6 +198,7 @@ floating point underflow, and with them even stock SWAT+ stops on the Ames_sub1 
   difference 0 (`co2/verification/check_against_stock.txt`).
 * **CO2 input.** For the daily example file, `co2.out` equals the input on all days.
 * **Release versus debug executable.** Identical output, see section 7.
+* **v1.1 against v1.0.** Identical output for methods 0 to 4, see section 7.
 
 ## 10. Known limitations of this version
 
@@ -187,6 +207,7 @@ floating point underflow, and with them even stock SWAT+ stops on the Ames_sub1 
 * `et_pot.f90` prints three `DIAG` lines on the first day of the run (diagnostic output, no effect on results).
 * The comment on `q_lai` in `plant_data_module.f90` still names 0.25 for C4 crops. The study used 0 for maize.
 * `co2_interpolate.f90` contains a second annual block that is never reached (no effect).
+* The comment on `gs_LAI_method` in `basin_module.f90` lists methods 0 to 4 only. Section 2 of this file is complete.
 
 These were kept so that the code is exactly the code that produced the published results.
 
